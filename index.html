@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>이념 성향 블랙리스트 데이터베이스</title>
+    <style>
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: 'Malgun Gothic', sans-serif;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .container {
+            width: 100%;
+            max-width: 500px;
+            background-color: #1e1e1e;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            margin-bottom: 20px;
+        }
+        h2, h3 {
+            color: #ff5555;
+            text-align: center;
+            margin-top: 0;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 14px;
+            color: #aaa;
+        }
+        input, select, textarea {
+            width: 100%;
+            padding: 10px;
+            box-sizing: border-box;
+            background-color: #2a2a2a;
+            border: 1px solid #444;
+            border-radius: 5px;
+            color: #fff;
+            font-size: 15px;
+        }
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: #ff5555;
+        }
+        button {
+            width: 100%;
+            padding: 12px;
+            background-color: #ff5555;
+            border: none;
+            border-radius: 5px;
+            color: white;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        button:hover {
+            background-color: #cc3333;
+        }
+        .list-container {
+            width: 100%;
+            max-width: 500px;
+        }
+        .record-card {
+            background-color: #252525;
+            border-left: 5px solid #ff5555;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 10px;
+            position: relative;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .record-name {
+            font-size: 18px;
+            font-weight: bold;
+            color: #fff;
+            margin-bottom: 5px;
+        }
+        .record-ideology {
+            display: inline-block;
+            background-color: #aa2222;
+            color: white;
+            padding: 3px 8px;
+            border-radius: 3px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        .record-evidence {
+            font-size: 14px;
+            color: #bbb;
+            background-color: #1a1a1a;
+            padding: 8px;
+            border-radius: 4px;
+            white-space: pre-wrap;
+        }
+        .record-date {
+            font-size: 11px;
+            color: #666;
+            text-align: right;
+            margin-top: 8px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h2>🚨 블랙리스트 등록 시스템</h2>
+        <div class="form-group">
+            <label for="name">대상자 이름/닉네임</label>
+            <input type="text" id="name" placeholder="예: 김친구">
+        </div>
+        <div class="form-group">
+            <label for="ideology">판정된 이념 성향</label>
+            <select id="ideology">
+                <option value="나치나치 돌프 친구">나치나치 돌프 친구</option>
+                <option value="민주주의 핵노잼">민주주의(핵노잼)</option>
+                <option value="콩산">콩산(좋다가 안좋다가)</option>
+                <option value="hittler">히틀러(1)</option>
+                <option value="ㅄ">그냥 ㅄ임</option>
+                <option value="중립">중립(?)</option>
+                <option value="노래만">노래만 좋아하는 애</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="evidence">확보된 자백/증거 기록</label>
+            <textarea id="evidence" rows="4" placeholder="예: 에리카 군가 듣고 좋다고 반응함. 'Hallo, Nazi'라고 하니 당황함."></textarea>
+        </div>
+        <button id="submitBtn">데이터베이스에 박제하기</button>
+    </div>
+
+    <div class="list-container">
+        <h3>📂 실시간 기밀 기록부</h3>
+        <div id="recordList"></div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, collection, addDoc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        // [주의] 실 배포 시 이 키가 외부 Github 등에 하드코딩되어 노출되지 않도록 조심하세요!
+        const firebaseConfig = {
+            apiKey: "AIzaSyAh21FQPMA65tjUOps7qJM0KWPzTQUEDSo",
+            authDomain: "hittler-nazi.firebaseapp.com",
+            projectId: "hittler-nazi",
+            storageBucket: "hittler-nazi.firebasestorage.app",
+            messagingSenderId: "475048692004",
+            appId: "1:475048692004:web:28b3f74c3c4d39b1b80bb1",
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const targetCollection = collection(db, "ideology_records");
+
+        // 1. 데이터 저장 (Create)
+        document.getElementById('submitBtn').addEventListener('click', async () => {
+            const name = document.getElementById('name').value.trim();
+            const ideology = document.getElementById('ideology').value;
+            const evidence = document.getElementById('evidence').value.trim();
+
+            if (!name || !evidence) {
+                alert("이름과 증거를 전부 입력해야 박제가 가능합니다.");
+                return;
+            }
+
+            try {
+                await addDoc(targetCollection, {
+                    name: name,
+                    ideology: ideology,
+                    evidence: evidence,
+                    createdAt: new Date() 
+                });
+                
+                document.getElementById('name').value = '';
+                document.getElementById('evidence').value = '';
+                alert("성공적으로 데이터베이스에 박제되었습니다. 😉");
+                
+                // 등록 후 기밀 기록부 위치로 부드럽게 스크롤 이동
+                document.querySelector('.list-container').scrollIntoView({ behavior: 'smooth' });
+            } catch (error) {
+                console.error("Error adding document: ", error);
+                alert("기록 실패. Firestore 보안 규칙이나 Config 설정을 확인하세요.");
+            }
+        });
+
+        // 2. 실시간 데이터 가져오기 (Read)
+        const q = query(targetCollection, orderBy("createdAt", "desc"));
+        
+        onSnapshot(q, (snapshot) => {
+            const recordListDiv = document.getElementById('recordList');
+            recordListDiv.innerHTML = ''; 
+
+            if (snapshot.empty) {
+                recordListDiv.innerHTML = `<div style="text-align:center; color:#666; padding:20px;">아직 검거된 인원이 없습니다.</div>`;
+                return;
+            }
+
+            snapshot.forEach((doc) => {
+                const data = doc.data();
+                
+                // 타임스탬프 변환 예외 처리 보완
+                let date = '시간 정보 없음';
+                if (data.createdAt) {
+                    try {
+                        date = data.createdAt.toDate().toLocaleString('ko-KR');
+                    } catch (e) {
+                        date = new Date(data.createdAt).toLocaleString('ko-KR');
+                    }
+                }
+
+                const card = document.createElement('div');
+                card.classList.add('record-card');
+                card.innerHTML = `
+                    <div class="record-name">${escapeHtml(data.name)}</div>
+                    <div class="record-ideology">${escapeHtml(data.ideology)}</div>
+                    <div class="record-evidence">${escapeHtml(data.evidence)}</div>
+                    <div class="record-date">검거 일시: ${date}</div>
+                `;
+                recordListDiv.appendChild(card);
+            });
+        });
+
+        function escapeHtml(text) {
+            return text
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+    </script>
+</body>
+</html>
